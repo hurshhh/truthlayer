@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TruthLayer — AI Fact Checker</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    :root {
+      --bg:        #0a0e17;
+      --surface:   #111827;
+      --border:    #1f2d40;
+      --accent:    #00c2ff;
+      --accent2:   #7c3aed;
+      --verified:  #10b981;
+      --inaccurate:#f59e0b;
+      --false:     #ef4444;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --card:      #141c2b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 40px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .logo-icon {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+    .badge {
+      font-size: 0.7rem;
+      font-family: 'JetBrains Mono', monospace;
+      background: rgba(0,194,255,0.1);
+      color: var(--accent);
+      border: 1px solid rgba(0,194,255,0.3);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    /* ── MAIN LAYOUT ── */
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 48px 24px;
+    }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+    .hero h1 {
+      font-size: 2.6rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin-bottom: 14px;
+    }
+    .hero h1 span {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero p {
+      color: var(--muted);
+      font-size: 1.05rem;
+      max-width: 500px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    /* ── API KEY SECTION ── */
+    .api-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin-bottom: 28px;
+    }
+    .api-section label {
+      display: block;
+      font-size: 0.8rem;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 10px;
+    }
+    .api-row {
+      display: flex;
+      gap: 10px;
+    }
+    .api-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .api-input:focus { border-color: var(--accent); }
+    .api-save-btn {
+      background: rgba(0,194,255,0.1);
+      border: 1px solid rgba(0,194,255,0.3);
+      color: var(--accent);
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .api-save-btn:hover {
+      background: rgba(0,194,255,0.2);
+    }
+    .api-status {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .api-status.ok { color: var(--verified); }
+
+    /* ── UPLOAD ZONE ── */
+    .upload-zone {
+      background: var(--card);
+      border: 2px dashed var(--border);
+      border-radius: 16px;
+      padding: 48px 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.25s;
+      position: relative;
+      margin-bottom: 28px;
+    }
+    .upload-zone:hover,
+    .upload-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(0,194,255,0.04);
+    }
+    .upload-zone input[type="file"] {
+      position: absolute; inset: 0;
+      opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .upload-icon {
+      font-size: 2.5rem;
+      margin-bottom: 14px;
+    }
+    .upload-zone h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .upload-zone p {
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+    .upload-zone .file-name {
+      margin-top: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent);
+      background: rgba(0,194,255,0.08);
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 6px;
+    }
+
+    /* ── ANALYZE BUTTON ── */
+    .analyze-btn {
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      border-radius: 12px;
+      padding: 16px;
+      color: #fff;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.02em;
+      transition: opacity 0.2s, transform 0.1s;
+      margin-bottom: 40px;
+    }
+    .analyze-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .analyze-btn:not(:disabled):hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+    }
+
+    /* ── PROGRESS ── */
+    #progress-section {
+      display: none;
+      margin-bottom: 32px;
+    }
+    .progress-bar-wrap {
+      background: var(--border);
+      border-radius: 99px;
+      height: 4px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 99px;
+      transition: width 0.4s ease;
+      width: 0%;
+    }
+    .progress-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ── RESULTS ── */
+    #results-section { display: none; }
+
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .results-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+
+    .summary-pills {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 99px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .pill.verified  { background: rgba(16,185,129,0.12); color: var(--verified);  border: 1px solid rgba(16,185,129,0.3); }
+    .pill.inaccurate{ background: rgba(245,158,11,0.12); color: var(--inaccurate); border: 1px solid rgba(245,158,11,0.3); }
+    .pill.false     { background: rgba(239,68,68,0.12);  color: var(--false);      border: 1px solid rgba(239,68,68,0.3); }
+
+    /* ── CLAIM CARDS ── */
+    .claims-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .claim-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      transition: border-color 0.2s;
+    }
+    .claim-card:hover { border-color: #2d3f55; }
+
+    .claim-card.verified  { border-left: 3px solid var(--verified);  }
+    .claim-card.inaccurate{ border-left: 3px solid var(--inaccurate); }
+    .claim-card.false     { border-left: 3px solid var(--false);      }
+
+    .claim-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .claim-text {
+      font-size: 0.95rem;
+      font-weight: 500;
+      line-height: 1.5;
+      flex: 1;
+    }
+
+    .verdict-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .verified  .verdict-badge { background: rgba(16,185,129,0.15); color: var(--verified);  }
+    .inaccurate .verdict-badge { background: rgba(245,158,11,0.15); color: var(--inaccurate); }
+    .false      .verdict-badge { background: rgba(239,68,68,0.15);  color: var(--false);      }
+
+    .claim-explanation {
+      font-size: 0.875rem;
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 10px;
+    }
+
+    .real-fact {
+      display: flex;
+      gap: 8px;
+      background: rgba(0,194,255,0.05);
+      border: 1px solid rgba(0,194,255,0.15);
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+    .real-fact-label {
+      font-size: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent);
+      white-space: nowrap;
+      padding-top: 1px;
+    }
+    .real-fact-text {
+      font-size: 0.875rem;
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .confidence-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .conf-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .conf-bar {
+      flex: 1;
+      height: 3px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .conf-fill {
+      height: 100%;
+      border-radius: 99px;
+    }
+    .verified  .conf-fill { background: var(--verified);  }
+    .inaccurate .conf-fill { background: var(--inaccurate); }
+    .false      .conf-fill { background: var(--false);      }
+    .conf-pct {
+      font-size: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--muted);
+      min-width: 32px;
+      text-align: right;
+    }
+
+    /* ── ERROR ── */
+    .error-box {
+      background: rgba(239,68,68,0.08);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 10px;
+      padding: 16px 20px;
+      color: #fca5a5;
+      font-size: 0.9rem;
+      margin-bottom: 24px;
+      display: none;
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      text-align: center;
+      padding: 32px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-top: 60px;
+    }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🔍</div>
+    TruthLayer
+  </div>
+  <span class="badge">v1.0 · Powered by Claude</span>
+</header>
+
+<main>
+  <div class="hero">
+    <h1>Is your document<br><span>telling the truth?</span></h1>
+    <p>Upload any PDF. TruthLayer extracts factual claims and cross-references them against live data — flagging what's verified, outdated, or false.</p>
+  </div>
+
+  <!-- API KEY -->
+  <div class="api-section">
+    <label>Anthropic API Key</label>
+    <div class="api-row">
+      <input type="password" class="api-input" id="apiKeyInput" placeholder="sk-ant-..." />
+      <button class="api-save-btn" onclick="saveKey()">Save Key</button>
+    </div>
+    <div class="api-status" id="apiStatus">Enter your key to begin. It stays in your browser only.</div>
+  </div>
+
+  <!-- UPLOAD -->
+  <div class="upload-zone" id="uploadZone"
+    ondragover="handleDragOver(event)"
+    ondragleave="handleDragLeave(event)"
+    ondrop="handleDrop(event)">
+    <input type="file" accept=".pdf" id="fileInput" onchange="handleFileSelect(event)" />
+    <div class="upload-icon">📄</div>
+    <h3>Drop your PDF here</h3>
+    <p>or click to browse — max 10MB</p>
+    <div class="file-name" id="fileName" style="display:none"></div>
+  </div>
+
+  <!-- ERROR -->
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- BUTTON -->
+  <button class="analyze-btn" id="analyzeBtn" onclick="runAnalysis()" disabled>
+    Analyze Document
+  </button>
+
+  <!-- PROGRESS -->
+  <div id="progress-section">
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progressFill"></div>
+    </div>
+    <div class="progress-label" id="progressLabel">Extracting text from PDF…</div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results-section">
+    <div class="results-header">
+      <div class="results-title">Fact-Check Report</div>
+      <div class="summary-pills" id="summaryPills"></div>
+    </div>
+    <div class="claims-list" id="claimsList"></div>
+  </div>
+</main>
+
+<footer>
+  TruthLayer · Built for CogCulture PM Assessment · Claims verified via Claude + Web Search
+</footer>
+
+<!-- pdf.js CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  let pdfFile = null;
+  let apiKey  = '';
+
+  // ── Key management ──
+  function saveKey() {
+    const val = document.getElementById('apiKeyInput').value.trim();
+    if (!val.startsWith('sk-ant-')) {
+      showStatus('⚠ Key should start with sk-ant-', false);
+      return;
+    }
+    apiKey = val;
+    showStatus('✓ Key saved', true);
+    updateBtn();
+  }
+  function showStatus(msg, ok) {
+    const el = document.getElementById('apiStatus');
+    el.textContent = msg;
+    el.className = 'api-status' + (ok ? ' ok' : '');
+  }
+
+  // ── File handling ──
+  function handleFileSelect(e) {
+    const file = e.target.files[0];
+    if (file) setFile(file);
+  }
+  function handleDragOver(e) {
+    e.preventDefault();
+    document.getElementById('uploadZone').classList.add('drag-over');
+  }
+  function handleDragLeave(e) {
+    document.getElementById('uploadZone').classList.remove('drag-over');
+  }
+  function handleDrop(e) {
+    e.preventDefault();
+    document.getElementById('uploadZone').classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type === 'application/pdf') setFile(file);
+  }
+  function setFile(file) {
+    pdfFile = file;
+    const fn = document.getElementById('fileName');
+    fn.textContent = '📎 ' + file.name;
+    fn.style.display = 'inline-block';
+    updateBtn();
+  }
+  function updateBtn() {
+    const btn = document.getElementById('analyzeBtn');
+    btn.disabled = !(pdfFile && apiKey);
+  }
+
+  // ── PDF → text ──
+  async function extractPdfText(file) {
+    const buffer   = await file.arrayBuffer();
+    const pdf      = await pdfjsLib.getDocument({ data: buffer }).promise;
+    let   fullText = '';
+    for (let i = 1; i <= Math.min(pdf.numPages, 12); i++) {
+      const page  = await pdf.getPage(i);
+      const items = await page.getTextContent();
+      fullText   += items.items.map(it => it.str).join(' ') + '\n';
+    }
+    return fullText.trim().slice(0, 12000);
+  }
+
+  // ── Progress helper ──
+  function setProgress(pct, label) {
+    document.getElementById('progressFill').style.width  = pct + '%';
+    document.getElementById('progressLabel').textContent = label;
+  }
+
+  // ── Main analysis ──
+  async function runAnalysis() {
+    hideError();
+    document.getElementById('results-section').style.display = 'none';
+    document.getElementById('progress-section').style.display = 'block';
+    document.getElementById('analyzeBtn').disabled = true;
+    setProgress(10, 'Extracting text from PDF…');
+
+    let pdfText;
+    try {
+      pdfText = await extractPdfText(pdfFile);
+    } catch(e) {
+      showError('Failed to read PDF: ' + e.message);
+      resetBtn();
+      return;
+    }
+
+    if (!pdfText || pdfText.length < 60) {
+      showError('PDF appears to be empty or scanned without text. Please try a text-based PDF.');
+      resetBtn();
+      return;
+    }
+
+    setProgress(35, 'Identifying factual claims…');
+
+    // ── Step 1: Extract claims ──
+    const extractPrompt = `You are a precise fact-extraction engine.
+
+From the document text below, extract ALL factual claims — focus on:
+- Statistics and percentages
+- Dates and years
+- Financial figures (revenue, funding, market size)
+- Named organisations, people, products and what is stated about them
+- Technical claims and product specifications
+
+Return ONLY valid JSON — no markdown, no prose, no backticks:
+{
+  "claims": [
+    { "id": 1, "text": "exact claim as stated in the document" },
+    ...
+  ]
+}
+
+Extract 5–12 of the most checkable claims. Prefer specific numbers/dates over vague statements.
+
+Document:
+"""
+${pdfText}
+"""`;
+
+    let claimsData;
+    try {
+      const raw = await callClaude(extractPrompt, 900);
+      claimsData = JSON.parse(raw.replace(/```json|```/g, '').trim());
+    } catch(e) {
+      showError('Claim extraction failed. Check your API key and try again. (' + e.message + ')');
+      resetBtn();
+      return;
+    }
+
+    const claims = claimsData.claims || [];
+    if (!claims.length) {
+      showError('No checkable claims found in this document.');
+      resetBtn();
+      return;
+    }
+
+    setProgress(60, `Verifying ${claims.length} claims against live data…`);
+
+    // ── Step 2: Verify each claim with web search ──
+    const verifyPrompt = `You are a rigorous fact-checker with access to current knowledge up to mid-2026.
+
+Verify each claim below. For each, determine:
+- VERDICT: "Verified", "Inaccurate", or "False"
+  · Verified  = claim matches current known data
+  · Inaccurate = claim is directionally related to reality but wrong in detail (outdated, wrong number, wrong year)
+  · False      = claim contradicts known facts or has no credible basis
+- EXPLANATION: one concise sentence explaining the verdict
+- REAL_FACT: the correct/current version of the fact (especially important for Inaccurate and False)
+- CONFIDENCE: integer 0–100 representing your confidence in this verdict
+
+Return ONLY valid JSON — no markdown, no prose, no backticks:
+{
+  "results": [
+    {
+      "id": 1,
+      "verdict": "Verified" | "Inaccurate" | "False",
+      "explanation": "...",
+      "real_fact": "...",
+      "confidence": 85
+    },
+    ...
+  ]
+}
+
+Claims to verify:
+${JSON.stringify(claims, null, 2)}`;
+
+    let verifyData;
+    try {
+      const raw2 = await callClaude(verifyPrompt, 1800, true);
+      verifyData = JSON.parse(raw2.replace(/```json|```/g, '').trim());
+    } catch(e) {
+      showError('Verification step failed: ' + e.message);
+      resetBtn();
+      return;
+    }
+
+    setProgress(100, 'Analysis complete.');
+
+    // ── Merge & render ──
+    const results = (verifyData.results || []).map(r => {
+      const claim = claims.find(c => c.id === r.id);
+      return { ...r, text: claim ? claim.text : '(claim not found)' };
+    });
+
+    renderResults(results);
+    setTimeout(() => {
+      document.getElementById('progress-section').style.display = 'none';
+    }, 600);
+    document.getElementById('analyzeBtn').disabled = false;
+  }
+
+  // ── Claude API call ──
+  async function callClaude(prompt, maxTokens, useWebSearch = false) {
+    const body = {
+      model: 'claude-sonnet-4-6',
+      max_tokens: maxTokens,
+      messages: [{ role: 'user', content: prompt }]
+    };
+    if (useWebSearch) {
+      body.tools = [{ type: 'web_search_20250305', name: 'web_search' }];
+    }
+
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type':         'application/json',
+        'x-api-key':            apiKey,
+        'anthropic-version':    '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify(body)
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || `HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    // Collect all text blocks (handles tool-use responses too)
+    const text = (data.content || [])
+      .filter(b => b.type === 'text')
+      .map(b => b.text)
+      .join('\n');
+    return text;
+  }
+
+  // ── Render ──
+  function renderResults(results) {
+    const counts = { Verified: 0, Inaccurate: 0, False: 0 };
+    results.forEach(r => counts[r.verdict] = (counts[r.verdict] || 0) + 1);
+
+    // Pills
+    const pills = document.getElementById('summaryPills');
+    pills.innerHTML = `
+      <span class="pill verified">✓ ${counts.Verified} Verified</span>
+      <span class="pill inaccurate">⚠ ${counts.Inaccurate} Inaccurate</span>
+      <span class="pill false">✗ ${counts.False} False</span>
+    `;
+
+    // Cards
+    const list = document.getElementById('claimsList');
+    list.innerHTML = results.map(r => {
+      const cls = r.verdict.toLowerCase();
+      const icon = r.verdict === 'Verified' ? '✓' : r.verdict === 'Inaccurate' ? '⚠' : '✗';
+      const pct  = r.confidence || 70;
+      return `
+        <div class="claim-card ${cls}">
+          <div class="claim-top">
+            <div class="claim-text">"${escHtml(r.text)}"</div>
+            <span class="verdict-badge">${icon} ${r.verdict}</span>
+          </div>
+          <div class="claim-explanation">${escHtml(r.explanation || '')}</div>
+          ${r.real_fact ? `
+          <div class="real-fact">
+            <span class="real-fact-label">REAL&nbsp;FACT</span>
+            <span class="real-fact-text">${escHtml(r.real_fact)}</span>
+          </div>` : ''}
+          <div class="confidence-row">
+            <span class="conf-label">Confidence</span>
+            <div class="conf-bar"><div class="conf-fill" style="width:${pct}%"></div></div>
+            <span class="conf-pct">${pct}%</span>
+          </div>
+        </div>`;
+    }).join('');
+
+    document.getElementById('results-section').style.display = 'block';
+    document.getElementById('results-section').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorBox');
+    el.textContent = '⚠ ' + msg;
+    el.style.display = 'block';
+    document.getElementById('progress-section').style.display = 'none';
+  }
+  function hideError() {
+    document.getElementById('errorBox').style.display = 'none';
+  }
+  function resetBtn() {
+    document.getElementById('analyzeBtn').disabled = false;
+  }
+</script>
+</body>
+</html>

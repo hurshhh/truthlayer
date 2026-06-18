@@ -1,0 +1,18 @@
+# TruthLayer — Dependency Notes
+# This is a client-side only application with no server-side dependencies.
+# All libraries are loaded via CDN at runtime.
+
+# CDN Dependencies (loaded in index.html):
+# - PDF.js v3.11.174 (Mozilla)
+#   https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js
+#   License: Apache 2.0
+
+# API Dependencies:
+# - Anthropic Claude API (claude-sonnet-4-6)
+#   https://api.anthropic.com/v1/messages
+#   Requires: ANTHROPIC_API_KEY (user-provided at runtime)
+#   Tool used: web_search_20250305 (for live claim verification)
+
+# No pip/npm packages required.
+# No build step required.
+# Deploy as a static HTML file.
